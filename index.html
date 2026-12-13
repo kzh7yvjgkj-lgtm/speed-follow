@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAR RUSH</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b12;color:white;font-family:Arial,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh}
+.game{width:min(95%,480px);text-align:center}
+h1{font-size:42px;letter-spacing:5px;margin:10px;color:#00e5ff;text-shadow:0 0 20px #00e5ff66}
+.stats{display:flex;justify-content:space-around;background:#151c29;padding:15px;border-radius:14px;margin:15px 0}
+canvas{width:100%;height:auto;background:#30353d;border:3px solid #252e3d;border-radius:15px;display:block;touch-action:pan-y}
+button{background:#00d9ff;color:#071018;border:0;padding:14px 30px;border-radius:10px;font-weight:bold;font-size:16px;cursor:pointer;margin:15px}
+button:hover{background:#75edff}
+p{color:#9ba9bd;font-size:13px}
+</style>
+</head>
+<body>
+<div class="game">
+<h1>CAR RUSH</h1>
+<div class="stats">
+ <div>🏆 Счёт: <b id="score">0</b></div>
+ <div>🪙 Монеты: <b id="coins">0</b></div>
+ <div>🚀 Скорость: <b id="speed">1</b></div>
+</div>
+<canvas id="game" width="420" height="650"></canvas>
+<button id="start">НАЧАТЬ ИГРУ</button>
+<p>Управление: ← → или A / D</p>
+<p>Уворачивайся от машин и собирай монеты!</p>
+</div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const scoreEl=document.getElementById("score");
+const coinsEl=document.getElementById("coins");
+const speedEl=document.getElementById("speed");
+let player={x:190,y:525,w:42,h:75};
+let cars=[],coins=[],score=0,coinCount=0,speed=4,road=0,running=false,frame=0;
+let keys={};
+
+function car(x,y,color,w=42,h=75){
+ ctx.fillStyle="#10151c";ctx.fillRect(x-4,y+12,w+8,h-20);
+ ctx.fillStyle=color;ctx.fillRect(x,y+5,w,h-15);
+ ctx.fillStyle="#9deaff";ctx.fillRect(x+6,y+14,w-12,17);
+ ctx.fillStyle="#263d50";ctx.fillRect(x+6,y+42,w-12,12);
+ ctx.fillStyle="#fff6c2";ctx.fillRect(x+5,y+h-17,8,5);ctx.fillRect(x+w-13,y+h-17,8,5);
+}
+function drawRoad(){
+ ctx.fillStyle="#343b44";ctx.fillRect(0,0,420,650);
+ ctx.fillStyle="#242b33";ctx.fillRect(0,0,40,650);ctx.fillRect(380,0,40,650);
+ ctx.strokeStyle="#f5f5f5";ctx.lineWidth=5;ctx.setLineDash([35,30]);ctx.lineDashOffset=-road;
+ ctx.beginPath();ctx.moveTo(140,0);ctx.lineTo(140,650);ctx.moveTo(280,0);ctx.lineTo(280,650);ctx.stroke();ctx.setLineDash([]);
+ road=(road+speed)%65;
+}
+function drawCoin(c){
+ ctx.fillStyle="#ffc928";ctx.beginPath();ctx.arc(c.x,c.y,11,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#fff2a1";ctx.font="bold 14px Arial";ctx.fillText("$",c.x-4,c.y+5);
+}
+function collision(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function draw(){
+ drawRoad();coins.forEach(drawCoin);cars.forEach(c=>car(c.x,c.y,c.color));car(player.x,player.y,"#00d9ff");
+}
+function update(){
+ if(!running)return;
+ frame++;score++;speed=4+Math.floor(score/500)*0.5;
+ scoreEl.textContent=score;coinsEl.textContent=coinCount;speedEl.textContent=speed.toFixed(1);
+ if(keys.ArrowLeft||keys.a||keys.A)player.x-=6;
+ if(keys.ArrowRight||keys.d||keys.D)player.x+=6;
+ player.x=Math.max(48,Math.min(330,player.x));
+ if(frame%75===0){let lane=[65,190,325][Math.floor(Math.random()*3)];cars.push({x:lane,y:-90,w:42,h:75,color:["#e84949","#477cff","#a855f7","#eeeeee"][Math.floor(Math.random()*4)]});}
+ if(frame%105===0)coins.push({x:[90,210,330][Math.floor(Math.random()*3)],y:-20});
+ cars.forEach(c=>c.y+=speed);coins.forEach(c=>c.y+=speed);
+ cars=cars.filter(c=>c.y<700);coins=coins.filter(c=>c.y<700);
+ for(const c of cars){
+  if(collision(player,c)){
+   running=false;ctx.fillStyle="#000a";ctx.fillRect(0,0,420,650);
+   ctx.fillStyle="white";ctx.textAlign="center";ctx.font="bold 38px Arial";ctx.fillText("GAME OVER",210,300);
+   ctx.font="20px Arial";ctx.fillText("Счёт: "+score,210,345);ctx.textAlign="left";return;
+  }
+ }
+ coins=coins.filter(c=>{let hit=Math.hypot(player.x+21-c.x,player.y+30-c.y)<29;if(hit)coinCount++;return !hit;});
+ draw();requestAnimationFrame(update);
+}
+function start(){
+ score=0;coinCount=0;speed=4;frame=0;cars=[];coins=[];player.x=190;player.y=525;
+ running=true;document.getElementById("start").textContent="ПЕРЕЗАПУСК";draw();requestAnimationFrame(update);
+}
+document.addEventListener("keydown",e=>{keys[e.key]=true;if(["ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();});
+document.addEventListener("keyup",e=>keys[e.key]=false);
+document.getElementById("start").addEventListener("click",start);
+let touchX=null;
+canvas.addEventListener("touchstart",e=>{touchX=e.touches[0].clientX;},{passive:true});
+canvas.addEventListener("touchmove",e=>{if(touchX===null)return;let dx=e.touches[0].clientX-touchX;player.x=Math.max(48,Math.min(330,player.x+dx*1.1));touchX=e.touches[0].clientX;},{passive:true});
+canvas.addEventListener("touchend",()=>touchX=null);
+draw();
+</script>
+</body>
+</html>
